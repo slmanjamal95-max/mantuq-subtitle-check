@@ -1,0 +1,14 @@
+{
+  "name": "mantuq-subtitle-check",
+  "version": "1.0.0",
+  "description": "Arabic-aware subtitle checker for SRT and VTT: line length counted as Subtitle Edit counts it by default (tested against Subtitle Edit 4), reading speed, timing, overlaps and Arabic spelling and punctuation. Library and CLI, no dependencies.",
+  "main": "src/qc-engine.js",
+  "bin": { "mantuq-subtitle-check": "bin/mantuq-subtitle-check.js" },
+  "files": ["src/", "bin/", "README.md", "README.ar.md", "LICENSE"],
+  "scripts": { "test": "node test/test-engine.js && node test/test-cli.js" },
+  "engines": { "node": ">=18" },
+  "keywords": ["subtitles", "srt", "vtt", "arabic", "qc", "quality-check", "subtitle-edit", "reading-speed", "cps", "localization"],
+  "license": "MIT",
+  "author": "Mantuq Studio (https://mantuqstudio.com)",
+  "homepage": "https://tools.mantuqstudio.com/qc/"
+}
