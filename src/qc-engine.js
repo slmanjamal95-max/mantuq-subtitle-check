@@ -19,27 +19,147 @@
   };
 
   // ---------------------------------------------------------------- character counting
-  // Follows Subtitle Edit's default counting: tags removed, a line break is not a
-  // character, combining marks (harakat, shadda, tanween) belong to their base letter,
-  // and control / format characters (bidi marks, zero-width) are not counted. Parity test against
-  // Subtitle Edit 4 (15 Dec 2026): Subtitle Edit counts a zero-width joiner and a soft hyphen as one
-  // character each and this function does not; text between a lone < and a later > is read as a tag.
-  var TAG_RE = /<[^>]+>|\{\\[^}]*\}/g;
-  // a Latin comma, semicolon or question mark directly after an Arabic letter (marks allowed in between)
-  var LATIN_AFTER_AR = /[\u0621-\u064A\u0671-\u06D3][\u064B-\u0652\u0670]*[,;?](?![0-9])/;
-  var NOCOUNT_RE = /[\p{M}\p{Cc}\p{Cf}]/u;
-  function seLen(text) {
-    var s = String(text).replace(TAG_RE, "");
-    var n = 0;
-    for (var ch of s) { if (!NOCOUNT_RE.test(ch)) n++; }
-    return n;
+  // Clean-room implementation of Subtitle Edit's default count (the "CalcAll" strategy), written only from
+  // Mantuq's black-box specification "SPEC - line length counting" (15 Dec 2026) and its test vectors.
+  // Order: ASS override blocks, backslash escapes, WebVTT voice tags, WebVTT class tags, i/b/u/font tags,
+  // then each remaining code point counts 1, except removed characters (0) and combining marks that sit on a
+  // base letter (0). The character classes are the measured tables of test/vectors/char-classes.json, packed
+  // by tools/pack-char-classes.js: ranges as (gap from previous end, length) in base 36.
+  var CC_REMOVED = "0,v,2o,w,67g,0,3,1,r,4,180h,0";
+  var CC_MARK = "lc,33,7o,6,7c,18,2,0,2,1,2,1,2,0,21,a,1d,k,h,0,2u,6,3,5,3,1,2,3,10,0,v,q,2k,a,1n,8,z,3,2,8,2,2,2,4,18,2,3s,w,1j,2,2,h,2,6,b,1,u,2,1l,0,2,6,3,1,3,2,a,0,b,1,u,2,1l,0,2,4,5,1,3,2,4,0,v,1,4,0,c,2,1l,0,2,7,2,2,2,2,l,1,u,2,1l,0,2,6,3,1,3,2,9,1,b,1,v,0,1o,4,4,2,2,3,a,0,15,3,1n,6,2,2,2,3,8,1,c,1,u,2,1l,0,2,6,2,2,2,3,8,1,c,1,u,2,1n,6,2,2,2,3,a,0,b,1,v,1,1z,0,5,5,2,0,2,7,j,1,1q,0,3,6,d,7,2r,0,3,5,2,1,c,5,23,1,s,0,2,0,2,0,5,1,1e,j,2,1,6,a,2,z,a,0,2t,j,o,3,5,2,2,2,3,6,4,3,e,b,2,0,b,3,jk,2,qb,2,u,2,u,1,v,1,1t,v,a,0,1a,2,4c,0,3b,b,5,b,64,4,1m,9,2,s,3,0,1d,e,1u,4,1c,g,13,8,d,2,v,c,1l,d,1d,j,49,2,2,k,5,0,5,2,4,1,5j,1h,7,3,k1,w,2db,2,3y,0,2p,v,ff,5,2y,1,n9x,3,2,9,x,1,29,1,7l,0,4,0,5,0,o,4,2h,1,1f,g,s,h,1h,7,q,c,19,3,1c,d,11,0,1w,d,d,0,9,1,1a,2,1f,0,2,2,3,1,6,1,2,0,16,4,6,1,6l,7,2,1,fn5,0,ki,f,h,f,r2,0,6b,0,46,4,1af,2,2,1,6,3,15,2,5,0,4m,1,10a,2,1i,e,1l,3,1a,a,1y,2,11,d,1r,0,d,2,1d,d,a,2,2o,b,4o,b,m,3,1l,0,2,6,3,1,3,2,a,0,b,1,3,6,4,4,8s,j,6k,6,3,8,s,1,2b,g,2z,c,2u,e,gjp,4,1o,6,t7,19,h,3,f7v,1,43r,4,4,5,9,7,3,6,v,3,45,2,1j0,1i,5,1d,9,0,f,0,n,4,2,e,2sh,6,gzl6,6n";
+  var CC_OTHER = "4t,0,jv,1,7,3,8,0,2,0,l,0,b2,0,13,1,8,0,14,0,3,1,4,0,1k,7,s,4,6,g,n,1,5c,0,1d,1,1o,1,2u,d,1o,4,1b,1,g,0,t,1,2,1s,m,19,4i,0,9,1,3,1,n,0,8,0,2,2,5,1,a,1,3,1,5,7,2,3,3,0,6,1,n,4,4,0,7,3,3,1,n,0,8,0,3,0,3,0,3,1,2,0,6,3,3,1,4,2,2,6,5,0,2,6,h,a,4,0,a,0,4,0,n,0,8,0,3,0,6,1,b,0,4,0,4,1,2,e,5,1,d,6,2,6,4,0,9,1,3,1,n,0,8,0,3,0,6,1,a,1,3,1,4,7,3,3,3,0,6,1,j,9,3,0,7,2,4,0,5,2,3,0,2,0,3,2,3,2,4,2,d,3,6,2,4,0,5,1,2,5,2,d,m,4,5,0,9,0,4,0,o,0,h,2,9,0,4,0,5,6,3,0,4,4,5,1,b,7,9,0,4,0,9,0,4,0,o,0,b,0,6,1,a,0,4,0,5,6,3,6,2,0,5,1,b,0,3,d,4,0,9,0,4,0,16,1,9,0,4,0,6,7,2,6,6,1,h,2,8,1,3,0,j,2,p,0,a,0,2,1,8,2,2,3,7,0,2,0,9,5,b,1,4,b,1n,3,u,10,3,0,2,1,3,0,2,1,2,5,5,0,8,0,4,0,2,0,2,1,3,0,e,0,4,1,6,0,2,0,7,1,b,1,5,v,21,0,11,3,14,0,11,0,g,0,e,10,5j,0,2,4,2,1,ai,0,5,1,8,0,2,0,5,1,16,0,5,1,y,0,5,1,8,0,2,0,5,1,g,0,1m,0,5,1,1w,1,x,2,r,5,2f,1,7,1,im,2,2i,6,e,0,8,a,o,8,l,b,e,0,4,0,3,b,2n,1,b,5,b,5,f,1,b,5,2h,7,18,4,1z,9,w,0,d,3,d,3,2,2,17,1,6,a,19,3,r,5,c,2,1r,1,1u,0,u,1,c,5,b,5,f,1,g,1s,25,3,1a,2,39,7,1p,2,g,2,1g,1r,9,7,14,0,3,5,6v,5,7v,1,7,1,13,1,7,1,9,0,2,0,2,0,2,0,w,1,1i,0,g,0,f,1,7,0,k,1,4,0,a,0,d,1,2b,f,3,1,s,0,e,2,w,g,y,e,3x,3,h8,4,14,o,c,k,1ed,1,x,1,z,2,d,0,9,p,5,f,1c,0,1c,0,45,4,1a,0,2,4,2,1,1l,6,3,d,p,8,8,0,8,0,8,0,8,0,8,0,8,0,8,0,8,0,2s,1o,r,0,2i,b,5z,p,d,3,1t,0,2f,1,2w,4,16,2,2n,0,18,4,11,b,1c,0,68,0,59z,9,g7r,15,we,2,1k,8,9p,j,55,7,4v,1,9,1q,1i,3,b,5,1l,7,1y,8,d,5,v,1,2d,a,v,2,27,0,c,3,y,0,1k,8,f,1,b,1,2w,n,t,9,7,1,7,1,7,8,8,0,8,0,1j,9,3j,1,b,5,8md,b,o,3,1e,3,6sv,1,2z,11,8,b,6,4,r,0,6,0,2,0,3,0,3,0,3h,g,a6,f,1t,1,1j,13,f,1,r,5,1g,0,k,0,5,3,6,0,3s,1,2,0,5b,2,7,1,7,1,7,1,4,2,8,0,8,c,3,1,d,0,r,0,k,0,3,0,g,1,f,x,3g,4,4,3,1a,2,2f,2,d,3,2,1a,1b,3l,u,2,1e,e,t,3,11,b,s,4,18,4,v,0,12,3,f,15,4f,1,b,2d,15,7,1h,a,2,3z,8o,8,n,9,9,47,7,1,2,0,19,0,3,2,2,1,o,0,21,7,a,1b,k,0,3,4,y,2,s,4,2,1r,1l,3,l,1,1f,0,3,4,9,0,4,0,s,3,4,3,a,7,a,6,1t,v,14,3,d,8,1j,2,u,1,s,4,r,6,5,b,8,27,22,1i,1g,c,1g,6,7,9r,w,ao,27,3,v,e,1r,0,5,d,q,6,b,5,1i,0,f,b,14,8,27,1,h,0,l,a,j,0,18,1t,8,0,2,0,5,0,g,0,c,5,1o,4,b,5,5,0,9,1,3,1,n,0,8,0,3,0,6,1,a,1,3,1,4,1,2,5,2,4,8,1,8,2,6,7e,21,7,b,4l,1j,1,13,x,1y,a,b,11,1l,7,b,1h,r,2,g,3,h,9r,2c,b,2,cf,1m,zq,pn,2t,34,0,6,a,5h,24b,ts,34g,g8,6ns,fu,6,w,0,b,3,3,2n,v,1,7,9,1z,9,b,0,8,0,m,4,k,of,1y,a,1c,f,i,cpr,3,2d9,30,4,e,2,a,6,b,1,5,3tr,6v,9,14,1,23,7,33,m,1z,55,2g,8,j,3x,2e,0,20,0,3,1,2,1,3,1,5,0,d,0,2,0,8,0,1u,0,5,1,9,0,8,0,t,0,5,0,6,0,2,2,8,0,9h,1,85,1,jj,e,6,0,g,2mn,5i,1,h,10o,5,0,s,0,3,0,2,1,2,0,b,0,5,0,2,0,2,5,2,3,2,0,2,0,2,0,4,0,3,0,2,1,2,0,2,0,2,0,2,0,2,0,3,0,2,1,5,0,8,0,5,0,5,0,2,0,b,0,i,4,4,0,6,0,i,1f,3,7h,19,3,2t,b,g,1,g,0,g,0,12,9,e,2,w,0,1p,3,18,22,u,c,18,4,a,6,3,4t,hn,0,16,0,8d,e,e,2,5,b,39,b,2e,16,d,3,1l,7,b,5,15,7,v,2p,a,2u,6,1m,2,18e,wyg,14,37a,a,67,1,4g3,865,f3,7hd,f9xd,73,6p,f,47b3,1";
+  function unpackRanges(s) {
+    var p = s.split(","), out = [], prev = 0;
+    for (var i = 0; i < p.length; i += 2) { var a = prev + parseInt(p[i], 36), b = a + parseInt(p[i + 1], 36); out.push(a, b); prev = b; }
+    return out;
+  }
+  var R_REMOVED = unpackRanges(CC_REMOVED), R_MARK = unpackRanges(CC_MARK), R_OTHER = unpackRanges(CC_OTHER);
+  function inRanges(r, cp) {
+    var lo = 0, hi = r.length / 2 - 1;
+    while (lo <= hi) {
+      var mid = (lo + hi) >> 1;
+      if (cp < r[2 * mid]) hi = mid - 1; else if (cp > r[2 * mid + 1]) lo = mid + 1; else return true;
+    }
+    return false;
+  }
+  // 0 removed (counts 0, breaks a mark's link), 1 mark, 2 other (counts 1, carries no mark), 3 base
+  function charClass(cp) {
+    if (inRanges(R_REMOVED, cp)) return 0;
+    if (inRanges(R_MARK, cp)) return 1;
+    if (inRanges(R_OTHER, cp)) return 2;
+    return 3;
   }
 
+  // spec 3.1: from the first "{\", remove "{" ... "}" blocks; after the first, any "{" starts a block
+  function stripAss(s) {
+    var pos = s.indexOf("{\\");
+    while (pos >= 0) {
+      var end = s.indexOf("}", pos);
+      if (end < 0) break;
+      s = s.slice(0, pos) + s.slice(end + 1);
+      pos = s.indexOf("{", pos);
+    }
+    return s;
+  }
+  // spec 3.3: one voice tag per text ("<v " first, else "<v."); then every "</v>" if one was removed
+  function stripVoice(s) {
+    var at = s.indexOf("<v ");
+    if (at < 0) at = s.indexOf("<v.");
+    if (at < 0) return s;
+    var end = s.indexOf(">", at);
+    if (end < 0) return s;
+    s = s.slice(0, at) + s.slice(end + 1);
+    return s.split("</v>").join("");
+  }
+  // spec 3.4: "<c." up to ">" removed; with no ">" the text is cut there; "</c>" removed after a removal (not after a cut)
+  function stripClass(s) {
+    var removed = false, at = s.indexOf("<c.");
+    while (at >= 0) {
+      var end = s.indexOf(">", at);
+      if (end < 0) return s.slice(0, at);
+      s = s.slice(0, at) + s.slice(end + 1);
+      removed = true;
+      at = s.indexOf("<c.", at);
+    }
+    return removed ? s.split("</c>").join("") : s;
+  }
+  // spec 3.5: one left-to-right scan, letters case-insensitive, text made by a removal is not rescanned
+  var IBU_ALWAYS = ["<i>", "</i>", "<i/>", "<b>", "</b>", "<b/>", "<u>", "</u>", "<u/>", "</font>", "</ font>", "< /font>"];
+  var IBU_SPACED = ["< i>", "< i >", "< /i>", "< /i >", "< / i>", "< / i >", "<i >", "</i >", "</ i>", "</ i >"];
+  function lowerAscii(s) { return s.replace(/[A-Z]/g, function (c) { return String.fromCharCode(c.charCodeAt(0) + 32); }); }
+  function stripIbuFont(s) {
+    var list = s.indexOf("< ") >= 0 ? IBU_ALWAYS.concat(IBU_SPACED) : IBU_ALWAYS;
+    var out = "", i = 0, n = s.length;
+    while (i < n) {
+      if (s.charCodeAt(i) === 60) {
+        if (lowerAscii(s.substr(i, 5)) === "<font") { var e = s.indexOf(">", i + 5); i = e < 0 ? n : e + 1; continue; }
+        var m = 0;
+        for (var k = 0; k < list.length; k++) {
+          var t = list[k];
+          if (t.length > m && lowerAscii(s.substr(i, t.length)) === t) m = t.length;
+        }
+        if (m) { i += m; continue; }
+      }
+      out += s[i]; i++;
+    }
+    return out;
+  }
+  // The count of one line (CPL) or of a whole cue text (the cps count; line breaks add 0).
+  function seLen(text) {
+    var src = String(text);
+    var s = stripAss(src);
+    // spec 3.2: \h is a space, \N and \n a line break; a text that is only "\h", "\N" or "\n" stays as two characters
+    if (!(src.length === 2 && /^\\[hNn]$/.test(src))) s = s.replace(/\\([hNn])/g, function (m, c) { return c === "h" ? " " : "\n"; });
+    s = stripIbuFont(stripClass(stripVoice(s)));
+    var n = 0, attach = false;
+    for (var ch of s) {
+      var k = charClass(ch.codePointAt(0));
+      if (k === 0) { attach = false; continue; }
+      if (k === 1) { if (!attach) n++; continue; } // a mark that added 1 cannot carry the next mark
+      n++;
+      attach = k === 3;
+    }
+    return n;
+  }
+  // characters per second as the spec defines it: unrounded, 999 for a zero or negative duration
+  function seCps(text, startMs, endMs) {
+    var d = (endMs - startMs) / 1000;
+    if (!(d > 0)) return 999;
+    return seLen(text) / d;
+  }
+  // Mantuq's rule for WebVTT files (not part of the spec): WebVTT cue markup is never shown as text, so its
+  // tags (c, i, b, u, v, lang, ruby, rt, with or without classes, and karaoke timestamps) are removed before counting.
+  var VTT_MARKUP_RE = /<\/?(?:c|i|b|u|v|lang|ruby|rt)(?:[.\s][^<>]*)?>|<\d{1,3}:\d{2}(?::\d{2})?\.\d{3}>/gi;
+  function countText(s, vtt) { return seLen(vtt ? String(s).replace(VTT_MARKUP_RE, "") : s); }
+
+  // Tags hidden from the Arabic and punctuation checks: only real markup, meaning "<" directly followed by a
+  // letter or "/letter" (<i>, </font>, <c.x>, <v Name>), the space-spelled italic tags, WebVTT timestamps and
+  // ASS blocks. A lone "<" ... ">" (as in "5 < 10 و > 3") is text, so the words between them are still checked.
+  // Counting does not use this pattern: it follows the spec (seLen), where lone brackets count 1 each.
+  var TAG_SRC = "<\\/?[A-Za-z][^<>]*>|<\\s*\\/?\\s*[ibuIBU]\\s*>|<\\d{1,3}:\\d{2}(?::\\d{2})?\\.\\d{3}>|\\{\\\\[^}]*\\}";
+  var TAG_RE = new RegExp(TAG_SRC, "g");
+  // a Latin comma, semicolon or question mark directly after an Arabic letter (marks allowed in between)
+  var LATIN_AFTER_AR = /[\u0621-\u064A\u0671-\u06D3][\u064B-\u0652\u0670]*[,;?](?![0-9])/;
+
   // ---------------------------------------------------------------- parsing
-  var TC_RE = /^\s*(\d{1,3}:)?(\d{1,2}):(\d{2})[,.](\d{1,3})\s*-->\s*(\d{1,3}:)?(\d{1,2}):(\d{2})[,.](\d{1,3})/;
-  // anything that looks like a cue timing line, readable or not (frames, typos); used to find where cues start
-  var LOOSE_TC = /\d+:\d+\S*\s*-->\s*\d/;
+  // A readable timing line: "-->" only, and nothing glued after the milliseconds (a space, then cue settings
+  // or SRT position, may follow).
+  var TC_RE = /^\s*(\d{1,3}:)?(\d{1,2}):(\d{2})[,.](\d{1,4})\s*-->\s*(\d{1,3}:)?(\d{1,2}):(\d{2})[,.](\d{1,4})(?=\s|$)/;
+  // Anything that looks like a cue timing line, readable or not (frames, typos, broken characters, near-miss
+  // arrows such as "->", "- ->", "==>", "=>", a dash or a Unicode arrow). Used to find where cues start, so a
+  // near-miss is reported as unreadable instead of being swallowed into the subtitle before it.
+  var LOOSE_ARROW = /\d+:\d+\S*?\s*(?:-{1,3}>|-\s+->|={1,2}>|[\u2013\u2014]-?>|→)\s*\S*\d/;
+  // two hh:mm:ss shapes on one line with at most a short separator between them (a single hyphen, no arrow)
+  var TIME_PAIR = /^\s*\S{0,3}\d{1,3}:\d{1,2}:\S{2,8}\s*\S{0,4}\s*\d{1,3}:\d{1,2}:\d/;
+  var LOOSE_TC = { test: function (l) { return LOOSE_ARROW.test(l) || TIME_PAIR.test(l); } };
+  // a cue number line, also when a broken character (U+FFFD) sits in it
+  var NUM_LINE = /^\s*(?=[\d\ufffd]*\d)[\d\ufffd]+\s*$/;
+  var OTHERENC = /\u00e2\u20ac|\u00c3[\u0080-\u00bf\u0152\u0153\u0160\u0161\u0178\u017d\u017e\u0192\u02c6\u02dc\u2013-\u2026\u2030\u2039\u203a\u20ac\u2122]/;
+  var OTHERENC_AR = /[\u0637\u0638][\u0080-\u00bf\u0152\u0153\u0192\u02c6\u2013-\u2026\u2030\u2039\u203a\u20ac\u2122\u200c\u200d\u067e\u0686\u0698\u0688\u06af\u06a9\u0691\u06ba\u0679\u06be]/g;
+  var SE_WS = "\t\n\v\f\r \u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000";
+  var SE_WS_END = new RegExp("[" + SE_WS + "]+$"), SE_WS_START = new RegExp("^[" + SE_WS + "]+");
   var FRAMES_TC = /^\s*\d{1,3}:\d{2}:\d{2}:\d{2}\s*-->/;
+  var BROKEN = "�";
 
   function toSec(h, m, s, ms) {
     var hh = h ? parseInt(h, 10) : 0;
@@ -69,7 +189,9 @@
     function startsCue(k) {
       if (k >= L.length) return true;
       if (LOOSE_TC.test(L[k])) return true;
-      if (k + 1 < L.length && LOOSE_TC.test(L[k + 1]) && L[k].trim() !== "") return true; // number or cue id, then timing
+      // a number, then a timing line (readable or not); in WebVTT a cue id, then a readable timing line
+      if (k + 1 < L.length && NUM_LINE.test(L[k]) && LOOSE_TC.test(L[k + 1])) return true;
+      if (vtt && k + 1 < L.length && L[k].trim() !== "" && TC_RE.test(L[k + 1])) return true;
       return vtt && /^(NOTE|STYLE|REGION)\b/.test(L[k]);
     }
     // a run of empty or space-only lines ends a block only when a new cue (or the end) follows;
@@ -86,13 +208,18 @@
       cur.push(k); k++;
     }
     if (cur) blocks.push(cur);
-    // a timing line inside a block means the blank line before it is missing: split there
+    // a timing line inside a block means the blank line before it is missing: split there. Inside a block a
+    // line counts as a timing line only where one can stand: a readable timing line, or a near-miss right
+    // after a line that is only a number. Subtitle text that holds times or a score ("10:30:00 - 11:00:00",
+    // "2:1 -> 3:2") stays text.
     var split = [];
     blocks.forEach(function (b) {
       var start = 0;
       for (var x = 1; x < b.length; x++) {
-        if (LOOSE_TC.test(L[b[x]]) && x - start > 1) {
-          var cutAt = /^\s*\d+\s*$/.test(L[b[x - 1]]) && x - 1 > start ? x - 1 : x;
+        // a number line right after a timing line that was read is subtitle text (else that subtitle would be empty)
+        var canTc = TC_RE.test(L[b[x]]) || (LOOSE_TC.test(L[b[x]]) && NUM_LINE.test(L[b[x - 1]]) && !(x - 2 >= start && TC_RE.test(L[b[x - 2]])));
+        if (canTc && x - start > 1) {
+          var cutAt = NUM_LINE.test(L[b[x - 1]]) && x - 1 > start ? x - 1 : x;
           if (cutAt > start + 1 || !LOOSE_TC.test(L[b[start]])) { split.push({ idx: b.slice(start, cutAt), joined: false }); start = cutAt; split.joinNext = true; }
         }
       }
@@ -108,7 +235,12 @@
         var looseAt = -1;
         for (q = 0; q < Math.min(idx.length, 3); q++) { if (LOOSE_TC.test(L[idx[q]])) { looseAt = q; break; } }
         var why = looseAt >= 0 ? (FRAMES_TC.test(L[idx[looseAt]]) ? "frames" : "badtime") : "notime";
+        // a broken character (U+FFFD) in the number or timing line is the reason the part could not be read;
+        // a block with no timing line at all stays "no timing line", wherever its broken characters are
+        if (looseAt >= 0 && idx.slice(0, looseAt + 1).some(function (n) { return L[n].indexOf(BROKEN) >= 0; })) why = "broken";
         out.problems.push({ line: idx[looseAt >= 0 ? looseAt : 0] + 1, why: why, snippet: idx.slice(0, 2).map(function (n) { return L[n]; }).join(" / ").slice(0, 80) });
+        // the unreadable cue still has its number: the next cue is checked against it, not against the cue before
+        if (out.format === "srt" && looseAt > 0 && /^\s*\d+\s*$/.test(L[idx[looseAt - 1]])) expectIdx = parseInt(L[idx[looseAt - 1]], 10) + 1;
         return;
       }
       var m = L[idx[tcAt]].match(TC_RE);
@@ -234,7 +366,10 @@
   function q(s) { return "«" + s + "»"; }
   var MSG = {
     en: {
-      unparsed: function (p) { return (p.line ? "Line " + p.line + ": " : "") + ({ frames: "the timing is in frames (00:00:04:12); SRT needs milliseconds (00:00:04,480). Convert it in Subtitle Edit.", badtime: "the timing could not be read.", notime: "no timing line, so this part is not a subtitle." }[p.why] || "this part could not be read as a subtitle.") + " It is copied unchanged into the fixed file: \"" + p.snippet + "\""; },
+      unparsed: function (p) { return (p.line ? "Line " + p.line + ": " : "") + ({ frames: "the timing is in frames (00:00:04:12); SRT needs milliseconds (00:00:04,480). Convert it in Subtitle Edit.", badtime: "the timing could not be read.", notime: "no timing line, so this part is not a subtitle.", broken: "the number or timing line holds a broken character (\ufffd), so this part could not be read." }[p.why] || "this part could not be read as a subtitle.") + " It is copied unchanged into the fixed file: \"" + p.snippet + "\""; },
+      otherenc: function () { return "This subtitle looks like it was saved in another encoding, so its letters show as the wrong characters. Retype it in your subtitle editor."; },
+      broken: function () { return "This subtitle holds a broken character (\ufffd), so letters are missing from it. Part of the file was damaged, or the file was saved in another encoding. Retype this subtitle in your subtitle editor, because the fixed file keeps it as it is."; },
+      dlbroken: function (p) { return "Lines in the fixed file that still hold a broken character (\ufffd): " + p.n + ". We left them as they are, so retype them in your subtitle editor."; },
       noblank: function () { return "No empty line between this subtitle and the one before it, so they were joined in the file. Add an empty line between them."; },
       indexmissing: function () { return "Cue number missing or not a number before the timecode."; },
       indexjump: function (p) { return "Cue number " + p.got + " is out of sequence."; },
@@ -286,7 +421,10 @@
       dotlessyafile: function (p) { return "Final ya is written dotless (ى) in " + p.n + " places. This is a common Egyptian convention; most streaming Arabic style guides require the dotted ي."; }
     },
     ar: {
-      unparsed: function (p) { return (p.line ? "السطر " + p.line + ": " : "") + ({ frames: "التوقيت مكتوب بالإطارات (\u206600:00:04:12\u2069)، وملف SRT يحتاج إلى التوقيت بالملّي ثانية (\u206600:00:04,480\u2069). حوّله في Subtitle Edit.", badtime: "تعذّرت قراءة التوقيت.", notime: "لا يوجد سطر توقيت، فهذا الجزء ليس ترجمة." }[p.why] || "تعذّرت قراءة هذا الجزء على أنه ترجمة.") + " ويُنسخ كما هو إلى الملف المصحَّح: " + q(p.snippet); },
+      unparsed: function (p) { return (p.line ? "السطر " + p.line + ": " : "") + ({ frames: "التوقيت مكتوب بالإطارات (\u206600:00:04:12\u2069)، وملف SRT يحتاج إلى التوقيت بالملّي ثانية (\u206600:00:04,480\u2069). حوّل التوقيت في Subtitle Edit.", badtime: "تعذّرت قراءة التوقيت.", notime: "لا يوجد سطر توقيت، فهذا الجزء ليس ترجمة.", broken: "في سطر الرقم أو التوقيت حرف تالف (\ufffd)، فتعذّرت قراءة هذا الجزء." }[p.why] || "تعذّرت قراءة هذا الجزء على أنه ترجمة.") + " ويُنسخ هذا الجزء كما هو إلى الملف المصحَّح: " + q(p.snippet); },
+      otherenc: function () { return "يبدو أن هذه الترجمة حُفظت بترميز آخر، فظهرت حروفها مشوّهة. أعد كتابتها في برنامج التحرير."; },
+      broken: function () { return "في هذه الترجمة حرف تالف (\ufffd)، فضاعت منها حروف. والسبب أن جزءًا من الملف تلف، أو أن الملف حُفظ بترميز آخر. أعد كتابة هذه الترجمة في برنامج التحرير، لأن الملف المصحَّح يُبقيها كما هي."; },
+      dlbroken: function (p) { return "عدد الأسطر التي ما زال فيها حرف تالف (\ufffd) في الملف المصحَّح: " + p.n + ". تركناها كما هي، فأعد كتابتها في برنامج التحرير."; },
       noblank: function () { return "لا يوجد سطر فارغ بين هذه الترجمة والترجمة السابقة، فاندمجتا في الملف. أضف سطرًا فارغًا بينهما."; },
       indexmissing: function () { return "رقم الترجمة قبل التوقيت مفقود أو ليس رقمًا."; },
       indexjump: function (p) { return "رقم الترجمة " + p.got + " خارج التسلسل."; },
@@ -338,7 +476,10 @@
       dotlessyafile: function (p) { return "الياء الأخيرة غير منقوطة (ى)، وعدد المواضع: " + p.n + ". هذا عُرف مصري شائع، وأغلب أدلة الأسلوب العربية في منصات البث تطلب الياء المنقوطة (ي)."; }
     },
     tr: {
-      unparsed: function (p) { return (p.line ? p.line + ". satır: " : "") + ({ frames: "zamanlama kare olarak yazılmış (00:00:04:12); SRT milisaniye ister (00:00:04,480). Subtitle Edit'te dönüştürün.", badtime: "zamanlama okunamadı.", notime: "zamanlama satırı yok, bu bölüm bir altyazı değil." }[p.why] || "bu bölüm altyazı olarak okunamadı.") + " Düzeltilmiş dosyaya olduğu gibi kopyalanır: \"" + p.snippet + "\""; },
+      unparsed: function (p) { return (p.line ? p.line + ". satır: " : "") + ({ frames: "zamanlama kare olarak yazılmış (00:00:04:12); SRT milisaniye ister (00:00:04,480). Subtitle Edit'te dönüştürün.", badtime: "zamanlama okunamadı.", notime: "zamanlama satırı yok, bu bölüm bir altyazı değil.", broken: "numara veya zamanlama satırında bozuk bir karakter (\ufffd) var, bu yüzden bu bölüm okunamadı." }[p.why] || "bu bölüm altyazı olarak okunamadı.") + " Düzeltilmiş dosyaya olduğu gibi kopyalanır: \"" + p.snippet + "\""; },
+      otherenc: function () { return "Bu altyazı başka bir kodlamayla kaydedilmiş görünüyor, bu yüzden harfleri bozuk çıkıyor. Altyazı düzenleyicinizde yeniden yazın."; },
+      broken: function () { return "Bu altyazıda bozuk bir karakter (\ufffd) var, bu yüzden bazı harfler kaybolmuş. Dosyanın bir kısmı bozulmuş ya da dosya başka bir kodlamayla kaydedilmiş. Bu altyazıyı altyazı düzenleyicinizde yeniden yazın, çünkü düzeltilmiş dosya onu olduğu gibi bırakır."; },
+      dlbroken: function (p) { return "Düzeltilmiş dosyada hâlâ bozuk karakter (\ufffd) içeren satır sayısı: " + p.n + ". Bunları olduğu gibi bıraktık; altyazı düzenleyicinizde yeniden yazın."; },
       noblank: function () { return "Bu altyazı ile öncekinin arasında boş satır yok, bu yüzden dosyada birleşmişler. Aralarına boş bir satır ekleyin."; },
       indexmissing: function () { return "Zaman kodundan önce altyazı numarası yok veya sayı değil."; },
       indexjump: function (p) { return p.got + " numaralı altyazı sıra dışında."; },
@@ -427,10 +568,12 @@
     // in standard text nearly every guess is a correct word (الجاه, التوجه, رحمه الله)
     var taGuess = [], taSure = 0;
 
+    var vtt = parsed.format === "vtt";
     cues.forEach(function (c, i) {
       var vis = c.lines.filter(function (l) { return l.trim() !== ""; });
       var txt = vis.join("\n");
-      var plain = txt.replace(TAG_RE, "");
+      // in WebVTT, ruby annotation text (<rt>) is not part of the sentence for the Arabic checks
+      var plain = (vtt ? txt.replace(/<rt(?:[.\s][^<>]*)?>[\s\S]*?<\/rt>/gi, "") : txt).replace(TAG_RE, "");
       var dur = c.end - c.start;
       var ar = isArabic(plain);
       if (ar) arCues++;
@@ -439,6 +582,10 @@
       if (c.badIndex) add("warn", "format", "index", c, { kind: "missing" });
       else if (c.indexJump) add("warn", "format", "index", c, { kind: "jump", got: c.indexJump });
       if (c.noBlankBefore) add("warn", "format", "noblank", c);
+      // a broken character (U+FFFD) anywhere in the cue: letters were lost when the file was damaged or decoded
+      if ([c.idLine, c.tcLine].concat(c.textLines).some(function (n) { return n >= 0 && parsed.src[n].indexOf(BROKEN) >= 0; })) add("error", "format", "broken", c);
+      // UTF-8 text read in a single-byte code page ("â€¦", "Ã‡", or Arabic read in 1256 as ط/ظ plus symbols)
+      else if (OTHERENC.test(c.lines.join("\n")) || (c.lines.join("\n").match(OTHERENC_AR) || []).length >= 3) add("warn", "format", "otherenc", c);
       if (!vis.length) add("error", "format", "empty", c);
       if (c.lines.some(function (l) { return l !== "" && l.trim() === ""; })) add("info", "punct", "blankline", c);
 
@@ -458,18 +605,24 @@
 
       // ---- length
       if (vis.length > P.lines) add("error", "length", "lines", c, { n: vis.length, max: P.lines });
-      vis.forEach(function (l, k) {
-        var L = seLen(l.trim());
+      // Subtitle Edit drops whitespace at the end of each line when it opens a file and keeps it at the start
+      // (observed rule, spec section "Line ends on load"), so lines are counted without their trailing
+      // whitespace; cps counts the whole text the same way
+      // WebVTT: Subtitle Edit drops whitespace at both ends (spec 9.3). The set is .NET Char.IsWhiteSpace, not JS \s
+      // (U+FEFF is not whitespace there; U+0085 is).
+      var seVis = vis.map(function (l) { l = l.replace(SE_WS_END, ""); return vtt ? l.replace(SE_WS_START, "") : l; });
+      seVis.forEach(function (l, k) {
+        var L = countText(l, vtt);
         if (L > P.cpl) { overCpl++; add("error", "length", "cpl", c, { l: k + 1, n: L, max: P.cpl }); }
       });
       if (dur > 0 && vis.length) {
-        var nch = vis.reduce(function (a, l) { return a + seLen(l.trim()); }, 0);
+        var nch = countText(seVis.join("\n"), vtt);
         var cps = nch / dur;
         cpsList.push(cps);
         if (cps > P.cps + 0.05) { overCps++; add(cps > P.cps + 3 ? "error" : "warn", "length", "cps", c, { cps: cps.toFixed(1), n: nch, d: f2(dur), max: P.cps }); }
       }
       if (vis.length === 2) {
-        var a = seLen(vis[0].trim()), b = seLen(vis[1].trim());
+        var a = countText(vis[0].trim(), vtt), b = countText(vis[1].trim(), vtt);
         if (a + b + 1 <= P.cpl && /* joined with a space */ !/^[-‐‑]/.test(vis[1].trim())) add("info", "length", "unneeded2", c, { n: a + b + 1 });
       }
 
@@ -492,7 +645,8 @@
         if (/…/.test(l)) ellipsis1++;
       });
       ["i", "b", "u"].forEach(function (t) {
-        var o = (txt.match(new RegExp("<" + t + ">", "gi")) || []).length, cl = (txt.match(new RegExp("</" + t + ">", "gi")) || []).length;
+        // a WebVTT class on the tag (<b.loud>) still opens a <b>
+        var o = (txt.match(new RegExp("<" + t + (vtt ? "(?:\\.[^<>\\s]*)?" : "") + ">", "gi")) || []).length, cl = (txt.match(new RegExp("</" + t + ">", "gi")) || []).length;
         if (o !== cl) add("warn", "format", "tags", c, { t: t, o: o, c: cl });
       });
 
@@ -584,7 +738,7 @@
   // and (optionally) one digit style. Spelling suggestions are never written. Tags are never touched.
   function fixText(l, fixes, opts) {
     // work outside tags only
-    return l.split(/(<[^>]+>|\{\\[^}]*\})/).map(function (seg, n) {
+    return l.split(new RegExp("(" + TAG_SRC + ")")).map(function (seg, n) {
       if (n % 2) return seg;
       if (!isArabic(seg)) return seg;
       seg = seg.replace(/([\u0621-\u064A])ـ+(?=[\u0621-\u064A\u064B-\u0652])/g, "$1")
@@ -611,22 +765,120 @@
     var SPELLING = { hamza: 1, maqsura: 1, tamarbuta: 1, dotlessya: 1, misspell: 1 };
     result.issues.forEach(function (x) { if (x.cue && x.fix && typeof x.fix === "object" && !SPELLING[x.code]) (byCue[x.cue] = byCue[x.cue] || []).push(x.fix); });
     var changed = 0;
-    // cue numbers are rewritten only in a cleanly read SRT, and only where a number line already exists
+    // Cue numbers are rewritten, and missing ones added, only when the whole SRT reads cleanly (no part that
+    // could not be read). A missing number is added on its own line just before the timing line.
     var renumber = parsed.format === "srt" && !parsed.problems.length;
     parsed.cues.forEach(function (c) {
       if (renumber && c.idLine >= 0 && /^\s*\d+\s*$/.test(L[c.idLine]) && L[c.idLine].trim() !== String(c.n)) { L[c.idLine] = String(c.n); changed++; }
+      if (renumber && c.idLine < 0) { L[c.tcLine] = String(c.n) + parsed.eol + L[c.tcLine]; changed++; }
       c.textLines.forEach(function (n) {
         var o = L[n];
         if (o.trim() === "") return;
+        if (o.indexOf(BROKEN) >= 0) return; // a damaged line is kept exactly as it was read; the user retypes it
         var l = o.replace(/^\s+|\s+$/g, "").replace(/(\S) {2,}(?=\S)/g, "$1 ");
         l = fixText(l, byCue[c.n], opts);
         if (l !== o) { L[n] = l; changed++; }
       });
     });
-    return { text: L.join(parsed.eol), changedLines: changed };
+    var out = L.join(parsed.eol);
+    // lines of the fixed file that still hold a broken character, for the message shown with the download
+    var brokenLines = out.split(/\r\n|\n/).filter(function (l) { return l.indexOf(BROKEN) >= 0; }).length;
+    return { text: out, changedLines: changed, brokenLines: brokenLines };
   }
 
-  var api = { PRESETS: PRESETS, CATS: CATS, message: message, presetLabel: presetLabel, catLabel: catLabel, seLen: seLen, parse: parse, run: run, autofix: autofix, fmt: fmt };
+  // ---------------------------------------------------------------- reading a file
+  // Mantuq's rule (not Subtitle Edit's): a file is read as UTF-8 when it is valid UTF-8, or when the non-ASCII
+  // characters that decode correctly outnumber the broken spots, or when every broken spot is a cut UTF-8
+  // sequence (a lead byte with some of its continuation bytes), so one damaged or pasted line cannot turn the
+  // whole file into garbage. Each broken spot becomes U+FFFD and is reported on its cue.
+  // Otherwise the file is single-byte, and the code page is chosen from the bytes: non-ASCII bytes that sit
+  // inside Latin words mean Turkish (1254) or Western (1252); bytes that stand apart from Latin letters mean
+  // Windows Arabic (1256). When the bytes do not settle it, the page language decides (tr 1254, ar 1256,
+  // en 1252), unless that reading gives impossible mixes (an Arabic letter glued to a Latin one, or a word made
+  // only of accented Latin letters) and another does not. In a single-byte file, lines that are valid UTF-8
+  // (pasted from another file) are read as UTF-8 and the encoding is reported as mixed.
+  // UTF-16 is recognised by its BOM, or by many zero bytes (odd offsets: LE, even offsets: BE).
+  // Takes bytes (Uint8Array, Buffer or ArrayBuffer) and, optionally, the page language ("en", "ar", "tr").
+  function isLatinLetter(c) { return (c >= 0x41 && c <= 0x5a) || (c >= 0x61 && c <= 0x7a); }
+  // walks the bytes as UTF-8: good = complete multi-byte characters, cut = a lead byte followed by some (not
+  // all) of its continuation bytes, lone = any other byte that cannot start or continue a character
+  function utf8Scan(u, from, to) {
+    var good = 0, cut = 0, lone = 0, i = from;
+    while (i < to) {
+      var c = u[i];
+      if (c < 0x80) { i++; continue; }
+      var need = c >= 0xc2 && c <= 0xdf ? 1 : c >= 0xe0 && c <= 0xef ? 2 : c >= 0xf0 && c <= 0xf4 ? 3 : -1;
+      if (need < 0) { lone++; i++; continue; }
+      var k = 0;
+      while (k < need && i + 1 + k < to && (u[i + 1 + k] & 0xc0) === 0x80) k++;
+      if (k === need) good++; else if (k > 0) cut++; else lone++;
+      i += 1 + k;
+    }
+    return { good: good, cut: cut, lone: lone };
+  }
+  var SB = { tr: "windows-1254", ar: "windows-1256", en: "windows-1252" };
+  // impossible mixes in a single-byte reading
+  function mixes(text, enc) {
+    if (enc === "windows-1256") return (text.match(/[A-Za-z][\u0600-\u06ff\u200c-\u200f]|[\u0600-\u06ff\u200c-\u200f][A-Za-z]/g) || []).length;
+    return (text.match(/(^|[^A-Za-z\u00c0-\u024f])[\u00c0-\u024f]{3,}(?![A-Za-z\u00c0-\u024f])/g) || []).length;
+  }
+  function singleByte(u, lang) {
+    var hi = 0, inLatin = 0;
+    for (var i = 0; i < u.length; i++) {
+      if (u[i] < 0x80) continue;
+      hi++;
+      var p = i > 0 ? u[i - 1] : 0, q = i + 1 < u.length ? u[i + 1] : 0;
+      if (isLatinLetter(p) || isLatinLetter(q)) inLatin++;
+    }
+    var latin = lang === "en" ? "windows-1252" : "windows-1254";
+    // 1252 has no Turkish letters: bytes D0 DD DE F0 FD FE inside Latin words are Turkish (Ğ İ Ş ğ ı ş)
+    if (lang === "en") for (i = 0; i < u.length; i++) if ([0xd0, 0xdd, 0xde, 0xf0, 0xfd, 0xfe].indexOf(u[i]) >= 0 && (isLatinLetter(u[i - 1] || 0) || isLatinLetter(u[i + 1] || 0))) { latin = "windows-1254"; break; }
+    var share = hi ? inLatin / hi : 0;
+    var pick = hi >= 4 && share >= 0.65 ? latin : hi >= 4 && share <= 0.35 ? "windows-1256" : (SB[lang] === "windows-1256" || !SB[lang] ? "windows-1256" : latin);
+    var other = pick === "windows-1256" ? latin : "windows-1256";
+    var tp = new TextDecoder(pick).decode(u), to = new TextDecoder(other).decode(u);
+    if (mixes(tp, pick) > 0 && mixes(to, other) === 0) { pick = other; tp = to; }
+    return { enc: pick, text: tp };
+  }
+  function decode(bytes, lang) {
+    if (lang && typeof lang === "object") lang = lang.lang;
+    lang = String(lang || "").slice(0, 2);
+    var u = bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes);
+    var bom8 = u[0] === 0xef && u[1] === 0xbb && u[2] === 0xbf;
+    function res(text, encoding, bom, mixed) { return { text: text, encoding: encoding, bom: bom, broken: (text.match(/\ufffd/g) || []).length, mixed: !!mixed }; }
+    if (u[0] === 0xff && u[1] === 0xfe) return res(new TextDecoder("utf-16le").decode(u), "utf-16le", true);
+    if (u[0] === 0xfe && u[1] === 0xff) return res(new TextDecoder("utf-16be").decode(u), "utf-16be", true);
+    var zo = 0, ze = 0, n = Math.min(u.length, 2000);
+    for (var i = 0; i < n; i++) if (u[i] === 0) { if (i % 2) zo++; else ze++; }
+    if (n > 20 && zo > n / 4 && zo > ze * 4) return res(new TextDecoder("utf-16le").decode(u), "utf-16le", true);
+    if (n > 20 && ze > n / 4 && ze > zo * 4) return res(new TextDecoder("utf-16be").decode(u), "utf-16be", true);
+    if (bom8) return res(new TextDecoder("utf-8").decode(u), "utf-8", true); // a UTF-8 BOM settles it
+    var t;
+    try { return res(new TextDecoder("utf-8", { fatal: true }).decode(u), "utf-8", false); }
+    catch (e) { t = new TextDecoder("utf-8").decode(u); }
+    var bad = (t.match(/\ufffd/g) || []).length, good = (t.match(/[^\x00-\x7f\ufffd]/g) || []).length;
+    if (good > bad) return res(t, "utf-8", false);
+    var sc = utf8Scan(u, 0, u.length);
+    if (sc.lone === 0 && sc.cut > 0) return res(t, "utf-8", false); // only cut UTF-8 sequences: damaged UTF-8
+    var sb = singleByte(u, lang);
+    if (sc.good === 0) return res(sb.text, sb.enc, true);
+    // some lines are valid UTF-8 inside a single-byte file: read those lines as UTF-8
+    var parts = [], start = 0, mixed = false, dec = new TextDecoder(sb.enc), d8 = new TextDecoder("utf-8");
+    // lines end at LF, CR LF or a lone CR. A line with one UTF-8 character is read as UTF-8 only when that
+    // character is Arabic, a Latin-1 or Latin Extended-A letter, or general punctuation (a 1254 "Ş…" stays 1254)
+    for (i = 0; i <= u.length; i++) {
+      if (i < u.length && u[i] !== 0x0a && !(u[i] === 0x0d && u[i + 1] !== 0x0a)) continue;
+      var end = i < u.length ? i + 1 : i, ls = utf8Scan(u, start, end);
+      var seg = u.subarray(start, end), as8 = ls.cut === 0 && ls.lone === 0 && ls.good >= 2;
+      if (!as8 && ls.cut === 0 && ls.lone === 0 && ls.good === 1) as8 = /[\u0600-\u06ff\u00c0-\u017f\u2010-\u2026]/.test(d8.decode(seg));
+      if (as8) { parts.push(d8.decode(seg)); mixed = true; }
+      else parts.push(dec.decode(seg));
+      start = end;
+    }
+    return mixed ? res(parts.join(""), sb.enc + "+utf-8", true, true) : res(sb.text, sb.enc, true);
+  }
+
+  var api = { PRESETS: PRESETS, CATS: CATS, message: message, presetLabel: presetLabel, catLabel: catLabel, seLen: seLen, seCps: seCps, decode: decode, _charClass: charClass, parse: parse, run: run, autofix: autofix, fmt: fmt };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else root.MantuqQC = api;
 })(typeof self !== "undefined" ? self : this);

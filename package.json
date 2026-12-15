@@ -5,7 +5,7 @@
   "main": "src/qc-engine.js",
   "bin": { "mantuq-subtitle-check": "bin/mantuq-subtitle-check.js" },
   "files": ["src/", "bin/", "README.md", "README.ar.md", "LICENSE"],
-  "scripts": { "test": "node test/test-engine.js && node test/test-cli.js" },
+  "scripts": { "test": "node test/test-engine.js && node test/test-spec.js && node test/test-qa.js && node test/test-cli.js" },
   "engines": { "node": ">=18" },
   "keywords": ["subtitles", "srt", "vtt", "arabic", "qc", "quality-check", "subtitle-edit", "reading-speed", "cps", "localization"],
   "license": "MIT",

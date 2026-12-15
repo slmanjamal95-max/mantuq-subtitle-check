@@ -57,6 +57,20 @@ const again = JSON.parse(run("--format", "json", out).stdout);
 ok(!again.issues.some((x) => x.code === "latinpunct" || x.code === "tatweel" || x.code === "persletters"), "the fixed copy has no Latin punctuation, tatweel or Persian letter issues");
 fs.rmSync(tmp, { recursive: true, force: true });
 
+// broken characters: reported, the encoding is shown, and --fix states how many damaged lines remain
+const QA = (f) => path.join(__dirname, "samples", "qa-2026-12-15", f);
+r = run(QA("E1-english-utf8-cut-quote.srt"));
+ok(r.status === 1 && /read as utf-8, 1 broken character/.test(r.stdout), "an English file with one cut quote is read as UTF-8 and fails on the broken character");
+const tmp2 = fs.mkdtempSync(path.join(os.tmpdir(), "msc-"));
+const out2 = path.join(tmp2, "a4.srt");
+r = run("--lang", "ar", "--fix", out2, QA("A4-50cues-one-line-pasted-from-1256.srt"));
+ok(/عدد الأسطر التي ما زال فيها حرف تالف \(\ufffd\) في الملف المصحَّح: 1\./.test(r.stderr), "--fix tells how many lines still hold a broken character (Arabic)");
+ok(fs.readFileSync(out2, "utf8").replace(/^\ufeff/, "").split("\n").length === 201 && !/ط§/.test(fs.readFileSync(out2, "utf8")), "--fix keeps all 201 lines of A4 and garbles none");
+r = run("--format", "json", QA("A4-50cues-one-line-pasted-from-1256.srt"));
+j = JSON.parse(r.stdout);
+ok(j.encoding === "utf-8" && j.brokenCharacters > 0 && j.issues.filter((x) => x.code === "broken").length === 1, "JSON report carries the encoding, the broken-character count and one broken finding");
+fs.rmSync(tmp2, { recursive: true, force: true });
+
 r = run("--fix", "x.srt", S("clean_ar.srt"), S("errors_ar.srt"));
 ok(r.status === 2, "--fix with two inputs exits 2");
 

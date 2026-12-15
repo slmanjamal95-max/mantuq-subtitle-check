@@ -1,0 +1,51 @@
+{
+    "format":  "SubRip",
+    "strategy":  "CalcAll",
+    "n":  4,
+    "cues":  [
+                 {
+                     "i":  1,
+                     "start":  1000,
+                     "end":  4000,
+                     "text":  "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+                     "lines":  [
+                                   42
+                               ],
+                     "cps":  14,
+                     "cpschars":  42
+                 },
+                 {
+                     "i":  2,
+                     "start":  5000,
+                     "end":  8000,
+                     "text":  "بببببببببببببببببببببببببببببببببببببببببب",
+                     "lines":  [
+                                   42
+                               ],
+                     "cps":  14,
+                     "cpschars":  42
+                 },
+                 {
+                     "i":  3,
+                     "start":  9000,
+                     "end":  9480,
+                     "text":  "Okudun mu?",
+                     "lines":  [
+                                   10
+                               ],
+                     "cps":  20.833333333333336,
+                     "cpschars":  10
+                 },
+                 {
+                     "i":  4,
+                     "start":  10000,
+                     "end":  13000,
+                     "text":  " aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+                     "lines":  [
+                                   43
+                               ],
+                     "cps":  14.333333333333334,
+                     "cpschars":  43
+                 }
+             ]
+}

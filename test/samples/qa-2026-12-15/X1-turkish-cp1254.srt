@@ -1,0 +1,20 @@
+1
+00:00:01,000 --> 00:00:03,000
+Þimdi gitmemiz gerekiyor.
+
+2
+00:00:04,000 --> 00:00:06,000
+Çok güzel bir gün, deðil mi?
+
+3
+00:00:07,000 --> 00:00:09,000
+Iþýklarý kapat lütfen.
+
+4
+00:00:10,000 --> 00:00:12,000
+Öðretmen geliyor, sessiz olun.
+
+5
+00:00:13,000 --> 00:00:15,000
+Ýstanbul'a yarýn gidiyoruz.
+

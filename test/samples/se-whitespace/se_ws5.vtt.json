@@ -1,0 +1,104 @@
+{
+    "format":  "WebVTT",
+    "strategy":  "CalcAll",
+    "n":  8,
+    "cues":  [
+                 {
+                     "i":  1,
+                     "start":  0,
+                     "end":  900,
+                     "text":  "abc\r\nxy",
+                     "lines":  [
+                                   3,
+                                   2
+                               ],
+                     "cps":  5.5555555555555554,
+                     "cpschars":  5
+                 },
+                 {
+                     "i":  2,
+                     "start":  2000,
+                     "end":  2900,
+                     "text":  "abc\r\nxy",
+                     "lines":  [
+                                   3,
+                                   2
+                               ],
+                     "cps":  5.5555555555555554,
+                     "cpschars":  5
+                 },
+                 {
+                     "i":  3,
+                     "start":  4000,
+                     "end":  4900,
+                     "text":  "abc\r\nxy",
+                     "lines":  [
+                                   3,
+                                   2
+                               ],
+                     "cps":  5.5555555555555554,
+                     "cpschars":  5
+                 },
+                 {
+                     "i":  4,
+                     "start":  6000,
+                     "end":  6900,
+                     "text":  "بببببببببببببببببببببببببببببببببببببببببب\r\nxy",
+                     "lines":  [
+                                   42,
+                                   2
+                               ],
+                     "cps":  48.888888888888886,
+                     "cpschars":  44
+                 },
+                 {
+                     "i":  5,
+                     "start":  8000,
+                     "end":  8900,
+                     "text":  "abc\r\nxy",
+                     "lines":  [
+                                   3,
+                                   2
+                               ],
+                     "cps":  5.5555555555555554,
+                     "cpschars":  5
+                 },
+                 {
+                     "i":  6,
+                     "start":  10000,
+                     "end":  10900,
+                     "text":  "\u003ci\u003eabc\u003c/i\u003e\r\nxy",
+                     "lines":  [
+                                   3,
+                                   2
+                               ],
+                     "cps":  5.5555555555555554,
+                     "cpschars":  5
+                 },
+                 {
+                     "i":  7,
+                     "start":  12000,
+                     "end":  12900,
+                     "text":  "x\r\nsecond\r\nxy",
+                     "lines":  [
+                                   1,
+                                   6,
+                                   2
+                               ],
+                     "cps":  10,
+                     "cpschars":  9
+                 },
+                 {
+                     "i":  8,
+                     "start":  14000,
+                     "end":  14900,
+                     "text":  "‏abc\r\nxy",
+                     "lines":  [
+                                   3,
+                                   2
+                               ],
+                     "cps":  5.5555555555555554,
+                     "cpschars":  5
+                 }
+             ]
+}

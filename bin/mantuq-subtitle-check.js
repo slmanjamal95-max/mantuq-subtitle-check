@@ -57,24 +57,6 @@ function parseArgs(argv) {
   return o;
 }
 
-// Reads UTF-8 (with or without BOM), UTF-16 (with or without BOM) and Windows Arabic (1256).
-// Returns the text and whether the fixed copy should carry a BOM.
-function decode(buf) {
-  const u = new Uint8Array(buf);
-  let bom = (u[0] === 0xef && u[1] === 0xbb && u[2] === 0xbf) || (u[0] === 0xff && u[1] === 0xfe) || (u[0] === 0xfe && u[1] === 0xff);
-  if (u[0] === 0xff && u[1] === 0xfe) return { text: new TextDecoder("utf-16le").decode(u), bom };
-  if (u[0] === 0xfe && u[1] === 0xff) return { text: new TextDecoder("utf-16be").decode(u), bom };
-  let z = 0; const n = Math.min(u.length, 2000);
-  for (let i = 1; i < n; i += 2) if (u[i] === 0) z++;
-  if (n > 20 && z > n / 4) return { text: new TextDecoder("utf-16le").decode(u), bom: true };
-  try { return { text: new TextDecoder("utf-8", { fatal: true }).decode(u), bom }; }
-  catch (e) {
-    const t = new TextDecoder("utf-8").decode(u), bad = (t.match(/�/g) || []).length;
-    if (/[؀-ۿ]/.test(t) && (bad <= 3 || bad < t.length / 200)) return { text: t, bom };
-    return { text: new TextDecoder("windows-1256").decode(u), bom: true };
-  }
-}
-
 const SEV = { en: { error: "FIX", warn: "CHECK", info: "NOTE" }, ar: { error: "يُصحَّح", warn: "يُراجَع", info: "ملاحظة" }, tr: { error: "DÜZELT", warn: "KONTROL", info: "NOT" } };
 const csvCell = (s) => { s = String(s == null ? "" : s); return /[",\n\r]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; };
 
@@ -92,16 +74,18 @@ function main() {
     let buf;
     try { buf = fs.readFileSync(file); } catch (e) { process.stderr.write(`${file}: cannot read (${e.code || e.message})\n`); worst = 2; continue; }
     if (buf.length > 5 * 1024 * 1024) { process.stderr.write(`${file}: over 5 MB, too large for a subtitle file\n`); worst = 2; continue; }
-    const { text, bom } = decode(buf);
+    // the engine's decoder: UTF-8 unless the file is mostly broken, then a single-byte code page chosen from the bytes (1256, 1254 or 1252); UTF-16 by BOM or zero bytes
+    const { text, bom, encoding, broken } = QC.decode(buf);
     const r = QC.run(text, { preset: o.preset, fps: o.fps });
     const issues = r.issues.map((x) => ({ sev: x.sev, cat: x.cat, code: x.code, cue: x.cue, time: x.tc, message: QC.message(x, o.lang) }));
-    reports.push({ file, format: r.format, preset: o.preset, fps: o.fps, cues: r.cues, counts: r.counts || { error: issues.length, warn: 0, info: 0 }, stats: r.stats || null, issues });
+    reports.push({ file, format: r.format, encoding, brokenCharacters: broken, preset: o.preset, fps: o.fps, cues: r.cues, counts: r.counts || { error: issues.length, warn: 0, info: 0 }, stats: r.stats || null, issues });
     const c = r.counts || { error: 1, warn: 0 };
     if (!r.ok || c.error > 0 || (o.strict && c.warn > 0)) worst = Math.max(worst, 1);
     if (o.fix && r.ok) {
       const fixed = QC.autofix(text, r, { digits: o.digits });
       fs.writeFileSync(o.fix, (bom ? "﻿" : "") + fixed.text.replace(/^﻿/, ""), "utf8");
       process.stderr.write(`${o.fix}: written, ${fixed.changedLines} line(s) changed by safe fixes\n`);
+      if (fixed.brokenLines) process.stderr.write(QC.message({ code: "dlbroken", p: { n: fixed.brokenLines } }, o.lang) + "\n");
     }
   }
 
@@ -113,7 +97,7 @@ function main() {
   } else {
     for (const r of reports) {
       const s = r.stats;
-      process.stdout.write(`\n${r.file}  (${r.format || "?"}, ${r.cues} cues, spec ${r.preset})\n`);
+      process.stdout.write(`\n${r.file}  (${r.format || "?"}, ${r.cues} cues, spec ${r.preset}, read as ${r.encoding}${r.brokenCharacters ? ", " + r.brokenCharacters + " broken character(s)" : ""})\n`);
       process.stdout.write(`  ${r.counts.error} to fix, ${r.counts.warn} to check, ${r.counts.info} notes` + (s ? `; reading speed average ${s.avgCps.toFixed(1)} cps, peak ${s.peakCps.toFixed(1)}` : "") + "\n");
       for (const x of r.issues) process.stdout.write(`  ${(x.cue == null ? "file" : "#" + x.cue).padEnd(6)} ${(x.time || "").padEnd(12)} ${SEV[o.lang][x.sev].padEnd(8)} ${x.message}\n`);
     }

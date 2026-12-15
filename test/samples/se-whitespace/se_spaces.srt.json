@@ -1,0 +1,53 @@
+{
+    "format":  "SubRip",
+    "strategy":  "CalcAll",
+    "n":  4,
+    "cues":  [
+                 {
+                     "i":  1,
+                     "start":  1000,
+                     "end":  2926,
+                     "text":  "The kettle on the blue stove\r\n started to sing again,",
+                     "lines":  [
+                                   28,
+                                   23
+                               ],
+                     "cps":  26.4797507788162,
+                     "cpschars":  51
+                 },
+                 {
+                     "i":  2,
+                     "start":  3000,
+                     "end":  3480,
+                     "text":  "Kapıyı kapattın mı?",
+                     "lines":  [
+                                   19
+                               ],
+                     "cps":  39.583333333333336,
+                     "cpschars":  19
+                 },
+                 {
+                     "i":  3,
+                     "start":  4000,
+                     "end":  6918,
+                     "text":  "The garden gate was open all night,\r\nso the goats walked into the yard.",
+                     "lines":  [
+                                   35,
+                                   34
+                               ],
+                     "cps":  23.646333104866347,
+                     "cpschars":  69
+                 },
+                 {
+                     "i":  4,
+                     "start":  7000,
+                     "end":  8000,
+                     "text":  "   مرحبا",
+                     "lines":  [
+                                   8
+                               ],
+                     "cps":  8,
+                     "cpschars":  8
+                 }
+             ]
+}

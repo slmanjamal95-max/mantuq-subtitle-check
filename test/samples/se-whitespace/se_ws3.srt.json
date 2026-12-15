@@ -1,0 +1,31 @@
+{
+    "format":  "SubRip",
+    "strategy":  "CalcAll",
+    "n":  2,
+    "cues":  [
+                 {
+                     "i":  1,
+                     "start":  1000,
+                     "end":  2000,
+                     "text":  "abc\r\n\r\ndef",
+                     "lines":  [
+                                   3,
+                                   0,
+                                   3
+                               ],
+                     "cps":  6,
+                     "cpschars":  6
+                 },
+                 {
+                     "i":  2,
+                     "start":  3000,
+                     "end":  4000,
+                     "text":  "abc",
+                     "lines":  [
+                                   3
+                               ],
+                     "cps":  3,
+                     "cpschars":  3
+                 }
+             ]
+}

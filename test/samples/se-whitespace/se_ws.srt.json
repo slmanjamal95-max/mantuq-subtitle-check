@@ -1,0 +1,115 @@
+{
+    "format":  "SubRip",
+    "strategy":  "CalcAll",
+    "n":  9,
+    "cues":  [
+                 {
+                     "i":  1,
+                     "start":  0,
+                     "end":  900,
+                     "text":  "abc\r\nsecond line",
+                     "lines":  [
+                                   3,
+                                   11
+                               ],
+                     "cps":  15.555555555555555,
+                     "cpschars":  14
+                 },
+                 {
+                     "i":  2,
+                     "start":  1000,
+                     "end":  1900,
+                     "text":  "abc\r\nsecond line",
+                     "lines":  [
+                                   3,
+                                   11
+                               ],
+                     "cps":  15.555555555555555,
+                     "cpschars":  14
+                 },
+                 {
+                     "i":  3,
+                     "start":  2000,
+                     "end":  2900,
+                     "text":  "abc‏\r\nsecond line",
+                     "lines":  [
+                                   3,
+                                   11
+                               ],
+                     "cps":  15.555555555555555,
+                     "cpschars":  14
+                 },
+                 {
+                     "i":  4,
+                     "start":  3000,
+                     "end":  3900,
+                     "text":  "abc ‏\r\nsecond line",
+                     "lines":  [
+                                   4,
+                                   11
+                               ],
+                     "cps":  16.666666666666668,
+                     "cpschars":  15
+                 },
+                 {
+                     "i":  5,
+                     "start":  4000,
+                     "end":  4900,
+                     "text":  "abc\r\nsecond line",
+                     "lines":  [
+                                   3,
+                                   11
+                               ],
+                     "cps":  15.555555555555555,
+                     "cpschars":  14
+                 },
+                 {
+                     "i":  6,
+                     "start":  5000,
+                     "end":  5900,
+                     "text":  "abc\r\nsecond line",
+                     "lines":  [
+                                   3,
+                                   11
+                               ],
+                     "cps":  15.555555555555555,
+                     "cpschars":  14
+                 },
+                 {
+                     "i":  7,
+                     "start":  6000,
+                     "end":  6900,
+                     "text":  "  abc\r\nsecond line",
+                     "lines":  [
+                                   5,
+                                   11
+                               ],
+                     "cps":  17.777777777777779,
+                     "cpschars":  16
+                 },
+                 {
+                     "i":  8,
+                     "start":  7000,
+                     "end":  7900,
+                     "text":  "abc\r\nsecond line",
+                     "lines":  [
+                                   3,
+                                   11
+                               ],
+                     "cps":  15.555555555555555,
+                     "cpschars":  14
+                 },
+                 {
+                     "i":  9,
+                     "start":  8000,
+                     "end":  8900,
+                     "text":  " abc\r\nsecond line",
+                     "lines":  [
+                                   4,
+                                   11
+                               ],
+                     "cps":  16.666666666666668,
+                     "cpschars":  15
+                 }
+             ]
+}
