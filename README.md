@@ -51,13 +51,15 @@ All presets allow two lines. The `stream` presets follow a widely used streaming
 Requires Node.js 18 or later.
 
 ```
-npx mantuq-subtitle-check episode01.srt
+git clone https://github.com/slmanjamal95-max/mantuq-subtitle-check.git
+cd mantuq-subtitle-check
+node bin/mantuq-subtitle-check.js episode01.srt
 ```
 
 or install it once:
 
 ```
-npm install -g mantuq-subtitle-check
+npm install -g .
 mantuq-subtitle-check episode01.srt episode02.vtt
 ```
 
